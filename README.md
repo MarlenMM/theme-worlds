@@ -48,7 +48,7 @@ reproduction are re-measured from the output PNGs by
 [`scripts/measure_seams.py`](scripts/measure_seams.py), with every panorama
 listed in [`results/seam_ratios.md`](results/seam_ratios.md). The ablation, cost
 and reference figures come from paired control renders the notebook saves with
-each run (12, 9 and 12 pairs) and are tabulated in the write-up.
+each run (12, 9 and 12 pairs) and are summarized in the write-up.
 
 ---
 

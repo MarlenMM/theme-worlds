@@ -110,7 +110,7 @@ and the corresponding 64\,px are cropped off afterwards.
 \subsection{Extension 2: multi-branch theme conditioning}
 
 The obvious way to combine two themes is to concatenate them into one prompt.
-Tokenization measurements show the cost: CLIP's text encoder has a hard
+Tokenisation measurements show the cost: CLIP's text encoder has a hard
 \textbf{77-token} context and silently discards everything beyond it. A naive
 fused two-theme prompt (\thm{cyberpunk\,+\,medieval}) measures \textbf{97
 tokens} --- so \textbf{20 tokens are dropped without warning}, cutting the tail
@@ -209,7 +209,7 @@ Negative & seam, stitching artifact, repeating/tiling pattern, duplicate objects
 \end{tabularx}
 \end{table}
 
-Table~\ref{tab:setup} summarizes the setup. Each run renders
+Table~\ref{tab:setup} summarises the setup. Each run renders
 \tw{NUM\_CANDIDATES} seeds, saves every candidate at full resolution, and writes
 a JSON log recording the checkpoint ID, scheduler config, resolved prompts,
 canvas dimensions, steps, guidance, window/stride, seeds, and measured scores
@@ -335,7 +335,7 @@ settings, produced \textbf{byte-identical PNGs} (MD5 \tw{f737a887\dots},
 
 \subsection{Key takeaways and limitations}
 
-\textbf{Tokenization, not attention, breaks fused prompts.} Intuitively,
+\textbf{Tokenisation, not attention, breaks fused prompts.} Intuitively,
 \tw{single\_prompt} might be expected to blur the two themes; instead it drops
 one outright, and measuring token counts reveals why. Relatedly,
 \textbf{window averaging buys global coherence} at the cost of slightly softer
