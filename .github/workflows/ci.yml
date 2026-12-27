@@ -1,6 +1,6 @@
 name: CI
 
-# The notebook needs a GPU and ~6 GB of model downloads, so CI does not run it
+# The notebook needs a GPU and ~4 GB of model downloads, so CI does not run it
 # end to end. Instead, CI extracts the notebook's own sampler definitions from
 # the .ipynb and runs them on CPU against a stub pipeline (tests/conftest.py),
 # alongside structural checks on the notebook itself (model IDs, CPU RNG, and

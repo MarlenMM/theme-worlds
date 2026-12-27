@@ -47,9 +47,9 @@ GALLERY = [
     ("gothic-amusement", "Gothic cathedral courtyard + abandoned amusement park",
      "gothic_cathedral_courtyard+abandoned_amusement_park_0910-0725_seed455.png"),
     ("alien-desert", "Alien jungle planet + desert planet",
-     "alien_jungle_planet+desert_planet_0909-0607_seed1000.png"),
+     "alien_jungle_planet+desert_planet_0909-0607_seed1001.png"),
     ("cyberpunk", "Cyberpunk megacity",
-     "cyberpunk_0908-1736_seed1000.png"),
+     "cyberpunk_0908-1736_seed1001.png"),
     ("stained-glass", "Stained glass realm",
      "stained_glass_realm_0909-0539_seed1000.png"),
 ]

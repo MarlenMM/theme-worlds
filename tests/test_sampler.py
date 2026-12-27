@@ -107,7 +107,7 @@ def test_a_seed_reproduces_exactly_and_a_different_seed_does_not(nb):
 
 @pytest.mark.parametrize("circular", [True, False])
 def test_only_circular_sampling_treats_every_column_alike(nb, monkeypatch, circular):
-    """Roll the starting noise sideways and the result rolls with it, exactly.
+    """Roll the starting noise by one window stride and the result rolls with it.
 
     That is what "the loop is a property of the sampling" means: with circular
     windows no column of the canvas is special, including the one where the
@@ -189,6 +189,6 @@ def test_render_world_runs_end_to_end_and_crops_the_decoder_padding_off(nb):
                              steps=2, stride=32, quiet=True)
     assert result["image"].size == (1024, 512)
     assert result["fusion"] == "compose" and result["conditioning_branches"] == 2
-    assert result["view_batch_size"] == 2          # halved so the real UNet batch stays constant
+    assert result["view_batch_size"] == 2          # halved so the real UNet batch stays roughly constant
     assert result["num_views"] == 4
     assert result["seam_ratio"] == pytest.approx(nb.seam_ratio(result["image"]), abs=1e-3)

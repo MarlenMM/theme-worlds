@@ -45,7 +45,7 @@ via a From-Scratch MultiDiffusion Sampler\par}
 \vspace{5pt}
 \end{center}
 \centering\includegraphics[width=0.63\textwidth]{fig/hero.jpg}\par
-\vspace{-4pt}
+\vspace{4pt}
 \captionof{figure}{Three generated worlds, each $2048\times512$\,px from stock Stable Diffusion v1.5 alone --- no source images, no fine-tuning. Top to bottom: \thm{volcanic\_lava\_world\,+\,flooded\_metropolis} (seed 201), \thm{arctic\_ice\_cave\,+\,cozy\_village\_snowfall} (seed 1002, region-conditioned), \thm{fantasy\,+\,medieval} (seed 1001). In each, the left and right edges are the \emph{same} edge --- cylinders, not strips (Table~\ref{tab:seam}).}
 \label{fig:hero}
 \vspace{6pt}
@@ -63,17 +63,16 @@ through a drowned city, neon towers encrusted in coral, or an ice cave that
 opens onto a lantern-lit village and closes back into ice around the loop.
 
 This is harder than it sounds. SD v1.5 was trained at $512\times512$; asked
-directly for $2048\times512$, it paints roughly four $512$-ish scenes glued
-together, with duplicated skylines and warped geometry, because nothing in its
+directly for $2048\times512$, it paints roughly four $512$-pixel scenes side by
+side, with duplicated skylines and warped geometry, because nothing in its
 training distribution has that aspect ratio --- and nothing in the model makes
 the left edge agree with the right edge, so a standard wide generation is a
 \emph{strip} with an obvious join.
 
-The pipeline operates under strict \textbf{inference-time constraints}: no
-fine-tuning, no LoRA, and \textbf{zero source images}. Every generated pixel
-comes from the stock SD v1.5 weights; the contribution is the sampling schedule
-around them, implemented in full in the notebook rather than delegated to an
-external library wrapper.
+Everything happens at \textbf{inference time}, without fine-tuning or source
+images. Every generated pixel comes from the stock SD v1.5 weights; the
+contribution is the sampling schedule around them, implemented in full in the
+notebook rather than delegated to an external library wrapper.
 
 \section{Method}
 
@@ -91,9 +90,9 @@ x_{t-1}=\Big(\textstyle\sum_i \mathcal{S}_i^{\!\top}\,\Phi\big(\mathcal{S}_i x_t
 where $\mathcal{S}_i$ crops window $i$ and $\oslash$ is elementwise division, so
 every latent cell becomes the average of all window opinions covering it. Each
 window matches the problem the UNet was trained to solve; averaging forces
-neighbours to converge on one scene over the 50 steps. No weight is touched and
-no tensor exceeds $64\times64$ latents, allowing $2048\times512$ synthesis to
-fit comfortably on a free T4.
+neighbours to converge on one scene over the 50 steps. No weight is touched, and
+the UNet never sees more than a $64\times64$-latent window, allowing
+$2048\times512$ synthesis to fit comfortably on a free T4.
 
 \subsection{Extension 1: circular windows}
 
@@ -105,7 +104,8 @@ share windows from step~1 and are denoised as one continuous surface:
 \textbf{nothing is stitched afterwards}; the loop is a property of the sampling.
 That solves latent continuity; because the VAE decoder has a spatial receptive
 field of its own, 8 latent columns are wrapped around each side before decoding
-and the corresponding 64\,px are cropped off afterwards.
+and the corresponding 64\,px are cropped off afterwards. \tw{diffusers} offers a
+similar \tw{circular\_padding} option.
 
 \subsection{Extension 2: multi-branch theme conditioning}
 
@@ -143,29 +143,26 @@ v1.5's default PNDM is not --- it would silently corrupt its own history --- so
 the notebook swaps it and asserts the swap. The UNet runs in fp16 while the
 fusion accumulator stays in fp32, avoiding rounding banding across overlapping
 window predictions. Windows are batched (halved automatically when two branches
-are active to keep the effective UNet batch constant), stride is exposed (16
+are active to keep the effective UNet batch roughly constant), stride is exposed (16
 rather than the reference's hard-coded 8, halving compute), and VAE decoding
 falls back to tiled decoding on OOM. Initial noise is drawn on the \textbf{CPU}
-generator, whose RNG is identical across GPUs, so a seed reproduces identically
-across machines (\S\ref{sec:repro}). The safety checker is omitted: it does not
-participate in generation, costs ${\sim}1.2$\,GB of VRAM, and triggers false
-positives on stylised landscape art.
+generator, so the starting noise for a seed does not depend on which GPU is
+assigned (\S\ref{sec:repro}). The safety checker is omitted: it does not
+participate in generation, costs ${\sim}0.6$\,GB of VRAM in fp16, and can return
+black images on false positives.
 
 \section{Models and resources}
 
-\textbf{Source or training images: none.} There is no image input, no upload
-step, and no fine-tuning. The 50-theme menu, quality suffix, and negative prompt
-are hand-authored text; Table~\ref{tab:weights} lists every pretrained weight
-loaded by the notebook. Software dependencies are \tw{diffusers} (used strictly
-as a weight loader and for \tw{DDIMScheduler} --- the sampler is written out in
-the notebook), \tw{transformers}, \tw{torch}, \tw{numpy}, and \tw{PIL}. All
-compositing and figure labelling happen inside the notebook with PIL; no
-external image editing is performed, and no text rendering is requested from the
-diffusion model.
+The only input is text: the 50-theme menu, quality suffix, and negative prompt
+are fixed text defined in the notebook. Table~\ref{tab:weights} lists the
+pretrained weights the notebook loads. Software dependencies are \tw{diffusers}
+(for weight loading and \tw{DDIMScheduler} --- the sampler is written out in the
+notebook), \tw{transformers}, \tw{torch}, \tw{numpy}, and \tw{PIL}, which also
+draws the figure labels.
 
 \begin{table}[t]
 \centering\small
-\caption{Every pretrained weight loaded by the notebook.}
+\caption{Pretrained weights loaded by the notebook.}
 \label{tab:weights}
 \begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}@{\hspace{4pt}}>{\raggedright\arraybackslash}X@{}}
 \toprule
@@ -184,9 +181,6 @@ CLIP ViT-L/14 &
 (\href{https://huggingface.co/openai/clip-vit-large-patch14}{model card}). Used
 optionally in Step~9 to rank candidates; setting \tw{USE\_CLIP\_RANKING=False}
 disables it without affecting generation.\\
-\addlinespace[2pt]
-\emph{(not loaded)} & The SD safety checker is disabled. No SDXL/FLUX,
-third-party SD v1.5 checkpoint, LoRA, or upscaler is used anywhere.\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -201,7 +195,7 @@ third-party SD v1.5 checkpoint, LoRA, or upscaler is used anywhere.\\
 \toprule
 Canvas & $2048\times512$ (also $1536\times768$), multiples of 64\\
 Window / stride & $64\times64$ latents ($512$\,px) / 16 cells $\Rightarrow$ 16 windows per step, every cell covered ${\geq}4\times$\\
-Sampler & DDIM, 50 steps, CFG 7.5; \tw{compose} ($K{=}2$, $\lambda{=}0.5$) or \tw{regions} (sharpness 2.0)\\
+Sampler & DDIM, 50 steps, CFG 7.5; \tw{compose} ($K{=}2$, $\lambda{=}0.5$), \tw{regions} (sharpness 2.0) or \tw{blend} (one run)\\
 Runtime & fp16 UNet/VAE with an fp32 fusion accumulator; 4 windows per UNet call (2 when $K{=}2$); seeds \tw{BASE\_SEED}$+i$ drawn on the CPU generator; $\pm 8$ latent columns of circular padding before decoding, then cropped\\
 Prompt & \tw{"\{theme\}, seamless wide panorama, sweeping vista, single horizon, highly detailed, atmospheric, cinematic lighting, digital matte painting"} (${\leq}55$ tokens)\\
 Negative & seam, stitching artifact, repeating/tiling pattern, duplicate objects, split screen, multiple horizons, repeated skyline, text, watermark, border (66 tok.)\\
@@ -233,9 +227,9 @@ $1024\times512$, 30 steps, identical in every other respect). \textbf{(a--b)}
 Circular ablation rolled by 50\% so the file boundary sits mid-frame: without
 wrapping, two unrelated scenes butt together; with wrapping, one continuous
 world emerges. \textbf{(c--f)} The four fusion modes: naive concatenation (c)
-drops the underwater theme outright and paints a dry skyline, matching the
-77-token measurement, while only \tw{compose} (f) fuses both themes on every
-pixel.}
+loses the underwater theme and paints a dry skyline, while only \tw{compose} (f)
+fuses both themes on every pixel. The faint watermark-like marks in (d) are
+generated by SD v1.5, not taken from a source image. Panels cropped vertically.}
 \label{fig:fusion}
 \end{figure*}
 
@@ -249,9 +243,9 @@ first and last image columns divided by the mean absolute difference between
 \begin{equation}
 R=\overline{|I_{:,0}-I_{:,W-1}|}\;\big/\;\overline{|I_{:,j+1}-I_{:,j}|}.
 \end{equation}
-$R\approx1$ means the wrap-around join is statistically indistinguishable from any
-other pair of adjacent columns --- there is no special column --- whereas a
-cropped strip blows up. Across \textbf{28 distinct panoramas in 12
+$R\approx1$ means the wrap-around join differs about as much as two ordinary
+neighbouring columns do; with circular windows off, $R$ averages 7.94
+(\S\ref{sec:circ}). Across \textbf{28 distinct panoramas in 12
 configurations}, the measured value averages $\mathbf{1.12}$ (median 1.13,
 sample s.d.\ 0.24, range 0.61--1.62; 26 of 28 below 1.5), Table~\ref{tab:seam}.
 
@@ -285,6 +279,7 @@ panorama ($\approx 1$ = seamless loop). All $2048\times512$ except $^\dagger$
 \end{table}
 
 \subsection{Control 1: circular window ablation}
+\label{sec:circ}
 
 The direct test runs the same theme, seed, and steps with window wrapping
 disabled. Over \textbf{12 paired runs}, the seam ratio averages \textbf{7.94}
@@ -297,8 +292,8 @@ $14.63\to1.36$.
 \subsection{Control 2: fusion strategy comparison}
 
 Fig.~\ref{fig:fusion}(c--f) compares all four strategies from one seed.
-\tw{single\_prompt} \emph{loses the second theme entirely} --- painting a dry
-neon skyline reflected in water, matching the 77-token truncation measurement.
+\tw{single\_prompt} \emph{loses the second theme} here, painting a dry neon
+skyline reflected in water (discussed in \S\ref{sec:takeaways}).
 \tw{blend} washes out into an ambiguous midpoint because the average of two
 distant CLIP embeddings rarely maps cleanly to either concept. \tw{regions}
 assigns each theme its own territory: coral reef across the centre and towers at
@@ -314,9 +309,9 @@ remained within 1\,s of each other.
 \tw{diffusers} includes a deprecated MultiDiffusion sampler,
 \tw{StableDiffusionPanoramaPipeline}. Because the notebook's sampler is written
 from scratch, the cross-check runs the reference on the same checkpoint, canvas,
-seed, and step count: over 12 pairs, seam ratios are statistically
-indistinguishable (reference $0.95\pm0.23$ versus this sampler $0.99\pm0.23$,
-sample s.d.), confirming fidelity to the published method.
+seed, and step count. Over 11 distinct pairs, seam ratios show no detectable
+difference (reference $0.94\pm0.25$ versus this sampler $1.01\pm0.24$, sample
+s.d.).
 
 The check also surfaced a bug in the reference: with \tw{circular\_padding=True}
 it scatters each window back using \emph{canvas} row indices rather than
@@ -330,18 +325,20 @@ $1536\times768$ canvases; the cross-check is pinned to 512\,px accordingly.
 
 Two independent Colab sessions on different days, with identical seeds and
 settings, produced \textbf{byte-identical PNGs} (MD5 \tw{f737a887\dots},
-\tw{16f0c451\dots}, \tw{8a6e4445\dots}, seeds 1000--1002 of \thm{cyberpunk})
---- confirming the payoff of CPU-side noise generation across GPUs.
+\tw{16f0c451\dots}, \tw{8a6e4445\dots}, seeds 1000--1002 of \thm{cyberpunk}).
 
 \subsection{Key takeaways and limitations}
+\label{sec:takeaways}
 
-\textbf{Tokenisation, not attention, breaks fused prompts.} Intuitively,
-\tw{single\_prompt} might be expected to blur the two themes; instead it drops
-one outright, and measuring token counts reveals why. Relatedly,
-\textbf{window averaging buys global coherence} at the cost of slightly softer
-local contrast where windows pile up --- which is why stride 16 ($4\times$
-coverage) showed no visible loss relative to stride 8 ($8\times$) at half the
-compute.
+\textbf{Naive concatenation can lose a theme.} Truncation does not explain the
+missing reef in Fig.~\ref{fig:fusion}(c): almost all of its description fits
+inside CLIP's 77 tokens, and what gets cut is the quality suffix. It resembles
+the \emph{catastrophic neglect} described by Chefer et al.~\cite{attend}. The
+outcome varies by pair: the gothic courtyard + amusement park control kept both
+themes. \textbf{Stride 16 halves the compute of stride 8} ($4\times$ against
+$8\times$ coverage). In one same-seed comparison (\thm{cyberpunk},
+$1024\times512$) the two gave nearly the same image, with seam ratios of 1.12
+and 1.09.
 
 \textbf{Limitations.} Composition is seed-sensitive --- SD v1.5's model card
 flags multi-object compositionality as a weakness, motivating multi-seed
@@ -357,6 +354,8 @@ v1.5.
 \emph{MultiDiffusion: Fusing Diffusion Paths for Controlled Image Generation.} ICML 2023. arXiv:2302.08113.
 \bibitem{composable} N.~Liu, S.~Li, Y.~Du, A.~Torralba, J.~B.~Tenenbaum.
 \emph{Compositional Visual Generation with Composable Diffusion Models.} ECCV 2022. arXiv:2206.01714.
+\bibitem{attend} H.~Chefer, Y.~Alaluf, Y.~Vinker, L.~Wolf, D.~Cohen-Or.
+\emph{Attend-and-Excite: Attention-Based Semantic Guidance for Text-to-Image Diffusion Models.} SIGGRAPH 2023. arXiv:2301.13826.
 \bibitem{ldm} R.~Rombach, A.~Blattmann, D.~Lorenz, P.~Esser, B.~Ommer.
 \emph{High-Resolution Image Synthesis with Latent Diffusion Models.} CVPR 2022. arXiv:2112.10752.
 \bibitem{ddim} J.~Song, C.~Meng, S.~Ermon. \emph{Denoising Diffusion Implicit Models.} ICLR 2021. arXiv:2010.02502.

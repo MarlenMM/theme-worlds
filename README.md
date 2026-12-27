@@ -38,17 +38,18 @@ Full technical details and experiment tables are in the
 |---|---|---|---|
 | Mean seam ratio, 28 panoramas | **1.12** | Seam with circular windows off → on | **7.94 → 1.05** (7.6×) |
 | Tokens CLIP silently drops from a fused prompt (`cyberpunk + medieval`) | **20 of 97** | Cost of `compose` vs a single branch | **1.53×** |
-| Seam ratio: this sampler vs diffusers' reference | **0.99 vs 0.95** | Same seeds, two separate Colab sessions | **byte-identical PNGs** |
+| Seam ratio: this sampler vs diffusers' reference | **1.01 vs 0.94** | Same seeds, two separate Colab sessions | **byte-identical PNGs** |
 
 The **seam ratio** is `mean|first column − last column|` divided by the mean
 difference between *neighbouring* columns. About 1 means the wrap-around join
-is statistically indistinguishable from any other pair of adjacent columns; a
-strip merely cropped to size scores 5–15. The seam ratios and the byte-identical
-reproduction are re-measured from the output PNGs by
+differs about as much as two ordinary neighbouring columns do. With circular
+windows off, the same measure averages 7.94 (5.01–14.63). The seam ratios and
+the byte-identical reproduction are re-measured from the output PNGs by
 [`scripts/measure_seams.py`](scripts/measure_seams.py), with every panorama
 listed in [`results/seam_ratios.md`](results/seam_ratios.md). The ablation, cost
 and reference figures come from paired control renders the notebook saves with
-each run (12, 9 and 12 pairs) and are summarized in the write-up.
+each run (12, 9 and 11 pairs). They are listed run by run in
+[`results/controls.csv`](results/controls.csv) and summarised in the write-up.
 
 ---
 
@@ -69,9 +70,9 @@ each run (12, 9 and 12 pairs) and are summarized in the write-up.
 <p align="center"><img src="docs/media/panoramas/ink-wash-dragon.jpg" alt="Ink wash mountains fused with dragon spires: a monochrome brush-painting landscape of misty peaks with a dragon silhouette."></p>
 <p align="center"><sub><b>Ink wash mountains + dragon spires</b> · seed 201 · 2048×512 · seam ratio 1.27</sub></p>
 
-Ten worlds are in the [live viewer](https://marlenmm.github.io/theme-worlds/),
-and all 31 output PNGs at full resolution (28 distinct images plus the three
-byte-identical reproductions) are attached to the
+Ten worlds are in the [live viewer](https://marlenmm.github.io/theme-worlds/).
+The 28 evaluated panoramas, plus three byte-identical reproductions, are attached
+at full resolution to the
 [v1.0 release](https://github.com/MarlenMM/theme-worlds/releases/tag/v1.0).
 
 ---
@@ -79,16 +80,16 @@ byte-identical reproductions) are attached to the
 ## How it works
 
 SD v1.5 was trained at 512×512. Asked directly for 2048×512 it paints roughly
-four 512-ish scenes glued together, with duplicated skylines and warped
+four 512-pixel scenes side by side, with duplicated skylines and warped
 geometry, and nothing in the model makes the left edge agree with the right.
 
 **MultiDiffusion** ([Bar-Tal et al., ICML 2023](https://arxiv.org/abs/2302.08113))
 keeps one shared latent canvas, cuts it into overlapping 64×64-latent windows
 (512×512 px, exactly the shape SD v1.5 was trained on), runs an ordinary
 denoising step on each, and averages every window's opinion back into the
-canvas at every step. No weight is touched and no tensor ever exceeds 64×64
-latents, which is why a 2048×512 world fits on a free T4. One step of the
-sampler in [the notebook](notebook/theme_worlds.ipynb) (Step 5):
+canvas at every step. No weight is touched, and the UNet never sees more than a
+64×64-latent window, which is why a 2048×512 world fits on a free T4. One step
+of the sampler in [the notebook](notebook/theme_worlds.ipynb) (Step 5):
 
 ```mermaid
 flowchart LR
@@ -108,7 +109,8 @@ starts near the right edge continues onto the left. Both ends of the canvas
 share windows from the first step and are denoised as one surface; nothing is
 stitched afterwards. The VAE decoder has a receptive field of its own, so 8
 latent columns are wrapped around each side before decoding and the
-corresponding 64 px cropped off afterwards.
+corresponding 64 px cropped off afterwards. diffusers offers a similar
+`circular_padding` option in its own panorama pipeline.
 
 **2. Multi-branch conditioning: two themes, no truncation.** The obvious way to
 combine two themes is one long prompt. Measured, a fused
@@ -135,9 +137,9 @@ PNDM would silently corrupt its own history, so the notebook swaps it and
 asserts the swap. The UNet runs in fp16, but the fusion accumulator is fp32,
 because averaging several overlapping fp16 predictions per cell is exactly
 where rounding shows up as banding. The stride is exposed (16 rather than the
-reference's hard-coded 8, halving the work), and initial noise is drawn on the
-**CPU** generator, whose RNG is identical across GPUs; that is why a seed
-reproduces byte-for-byte on a different machine.
+reference's hard-coded 8, halving the work). Initial noise is drawn on the
+**CPU** generator, so the starting noise for a seed does not depend on which GPU
+is assigned. Two separate Colab sessions produced byte-identical PNGs.
 
 ## What the controls showed
 
@@ -151,7 +153,7 @@ seed. These are `cyberpunk + underwater` at 1024×512 and 30 steps.
   </tr>
   <tr>
     <td><img src="docs/slides/img/fus0.jpg" alt="single_prompt mode: a dry neon skyline reflected in water, with no underwater elements."><br><sub><b><code>single_prompt</code></b>: a dry skyline; the reef is gone</sub></td>
-    <td><img src="docs/slides/img/fus1.jpg" alt="blend mode: a washed-out scene that is neither clearly a city nor a reef."><br><sub><b><code>blend</code></b>: a washed-out midpoint, neither city nor reef</sub></td>
+    <td><img src="docs/slides/img/fus1.jpg" alt="blend mode: a washed-out scene that is neither clearly a city nor a reef."><br><sub><b><code>blend</code></b>: a washed-out midpoint, neither city nor reef. The faint watermark-like marks are generated by SD v1.5, not taken from a source image</sub></td>
   </tr>
   <tr>
     <td><img src="docs/slides/img/fus2.jpg" alt="regions mode: coral reef through the centre, city towers at both ends of the loop."><br><sub><b><code>regions</code></b>: reef through the centre, towers at both ends</sub></td>
@@ -162,14 +164,16 @@ seed. These are `cyberpunk + underwater` at 1024×512 and 30 steps.
 - **Circular windows are doing the work.** Over 12 paired runs the seam ratio
   averaged 7.94 with wrapping off (5.01–14.63) and 1.05 with it on (0.72–1.36):
   never less than a 5.4× improvement on identical inputs.
-- **Tokenisation, not attention, is what kills fused prompts.** Intuitively,
-  `single_prompt` might be expected to blur the two themes; in practice it drops
-  one outright, and the token count explains why. Measuring the prompt proved
-  more diagnostic than inspecting pixels alone.
-- **The re-implementation behaves like the published method.** Against
-  diffusers' own `StableDiffusionPanoramaPipeline` on the same checkpoint, seed
-  and canvas, seam ratios are indistinguishable over 12 pairs (0.95 ± 0.23
-  reference, 0.99 ± 0.23 this sampler).
+- **Naive concatenation can lose a theme.** Here `single_prompt` drew a dry
+  skyline with no reef. Truncation does not explain it: almost all of the reef
+  description fits inside CLIP's 77 tokens, and what gets cut is the quality
+  suffix. It resembles the *catastrophic neglect* described by
+  [Chefer et al., 2023](https://arxiv.org/abs/2301.13826). The outcome varies by
+  pair: the gothic courtyard + amusement park control kept both themes.
+- **No detectable seam difference from the reference.** Against diffusers' own
+  `StableDiffusionPanoramaPipeline` on the same checkpoint, seed and canvas,
+  seam ratios show no detectable difference over 11 pairs (0.94 ± 0.25
+  reference, 1.01 ± 0.24 this sampler).
 - **And it surfaced a bug in the reference.** With `circular_padding=True`
   that pipeline scatters each finished window back using *canvas* row indices
   rather than window-local ones, so any canvas taller than one window crashes
@@ -177,28 +181,24 @@ seed. These are `cyberpunk + underwater` at 1024×512 and 30 steps.
   sampler never addresses a window by canvas coordinates, which is why the
   1536×768 worlds work.
 
-Candidates are chosen by numbers rather than taste: CLIP ViT-L/14 scores six
-square crops taken *around the loop*, a theme's score is its best crop, a
-candidate's score is the **worse** of its two themes (penalising one that
-quietly dropped a theme), and anything with a seam ratio above 4 is
-disqualified.
+The notebook ranks candidates by score: CLIP ViT-L/14 scores six square crops
+taken *around the loop*, a theme's score is its best crop, a candidate's score
+is the **worse** of its two themes (penalising one that quietly dropped a
+theme), and anything with a seam ratio above 4 is disqualified.
 
-## Design constraints
+## Design choices
 
-The pipeline is built around strict inference-time constraints so all gains come
-from the sampling algorithm rather than extra models or training data:
+Everything outside the sampler is stock, so any gain comes from the sampling
+algorithm.
 
-- **Stock Stable Diffusion v1.5 weights only.** No SDXL, no third-party SD v1.5
-  checkpoint, no LoRA, and no external upscaler. Unlike the `diffusers` panorama
-  documentation example (which loads `stabilityai/stable-diffusion-2-base`),
-  every generative `from_pretrained` call targets SD v1.5 directly, verified by
-  automated tests.
-- **Auxiliary scoring only.** CLIP ViT-L/14 ranks finished candidates without
-  participating in generation, and switching it off (`USE_CLIP_RANKING = False`)
-  leaves the notebook fully functional.
-- **Zero source images and zero training.** Every world is generated purely from
-  text prompts, with no image upload step or fine-tuning.
-- **Self-contained Colab T4 notebook.** Everything runs end to end in a single
+- **Original SD v1.5 weights.** Every generative `from_pretrained` call loads
+  the same stock checkpoint, and an automated test checks this.
+- **CLIP as a scorer.** CLIP ViT-L/14 ranks finished candidates without taking
+  part in generation. Switching it off (`USE_CLIP_RANKING = False`) leaves the
+  notebook fully functional.
+- **Text prompts as the only input.** Worlds are generated without source images
+  or fine-tuning.
+- **One self-contained notebook.** Everything runs end to end in a single
   `.ipynb` on a free 16 GB T4 GPU.
 
 ## What the notebook loads
@@ -209,8 +209,8 @@ from the sampling algorithm rather than extra models or training data:
 | CLIP ViT-L/14 | Scores finished images only; generates nothing. Optional. | [`openai/clip-vit-large-patch14`](https://huggingface.co/openai/clip-vit-large-patch14) |
 
 The SD safety checker is deliberately not loaded: it generates nothing, costs
-~1.2 GB of VRAM, and returns black images on false positives, a real risk for
-stylised landscape art.
+~0.6 GB of VRAM in fp16, and returns black images on false positives, a real
+risk for stylised landscape art.
 
 ## Run it
 
@@ -259,9 +259,9 @@ pipeline: a tiny UNet with zero-padded convolutions, so a window's border
 behaves differently from its interior just as in the real network, and the real
 diffusers `DDIMScheduler` with SD v1.5's settings. Among what they pin down:
 
-- rolling the starting noise sideways rolls the result by exactly the same
-  amount with circular windows, and **not** without them, which is what
-  "the loop is a property of the sampling" means;
+- rolling the starting noise sideways by a whole number of window strides rolls
+  the result by the same amount with circular windows, and **not** without them,
+  which is what "the loop is a property of the sampling" means;
 - composing a prompt with itself is identical to ordinary guidance, and
   composition weights of 1 and 0 reduce to the first theme alone;
 - every column of a circular canvas is covered by the same number of windows;
@@ -275,7 +275,7 @@ diffusers `DDIMScheduler` with SD v1.5's settings. Among what they pin down:
 - **Composition is seed-sensitive.** SD v1.5's model card flags multi-object
   compositionality as a weak point: with distant concepts some seeds land on a
   genuine hybrid and others on a compromise that reads as neither. That is why
-  each run renders several seeds and ranks them.
+  a run renders more than one seed by default and ranks them.
 - **High-contrast pairs cancel under `compose`.** `volcanic_lava_world +
   arctic_ice_cave` is better served by `regions`, where each theme keeps its own
   territory.
@@ -298,7 +298,7 @@ diffusers `DDIMScheduler` with SD v1.5's settings. Among what they pin down:
 | [`docs/slides/`](docs/slides/) | Overview slides PDF and the HTML source it is built from |
 | [`docs/index.html`](docs/index.html) | The live 360° viewer (GitHub Pages) |
 | [`docs/media/`](docs/media/) | README and viewer media, generated by `scripts/make_media.py` |
-| [`results/`](results/) | Re-measured seam ratio for every panorama, and the reproduction MD5s |
+| [`results/`](results/) | Re-measured seam ratio for every panorama, the reproduction MD5s, and the control values for each run |
 | [`scripts/`](scripts/) | Notebook-code loader, seam measurement, media builder |
 | [`tests/`](tests/) | Sampler properties and notebook structure checks, run in CI |
 
@@ -308,6 +308,7 @@ diffusers `DDIMScheduler` with SD v1.5's settings. Among what they pin down:
 - N. Liu, S. Li, Y. Du, A. Torralba, J. B. Tenenbaum. *Compositional Visual Generation with Composable Diffusion Models.* ECCV 2022. [arXiv:2206.01714](https://arxiv.org/abs/2206.01714)
 - R. Rombach, A. Blattmann, D. Lorenz, P. Esser, B. Ommer. *High-Resolution Image Synthesis with Latent Diffusion Models.* CVPR 2022. [arXiv:2112.10752](https://arxiv.org/abs/2112.10752)
 - J. Song, C. Meng, S. Ermon. *Denoising Diffusion Implicit Models.* ICLR 2021. [arXiv:2010.02502](https://arxiv.org/abs/2010.02502)
+- H. Chefer, Y. Alaluf, Y. Vinker, L. Wolf, D. Cohen-Or. *Attend-and-Excite: Attention-Based Semantic Guidance for Text-to-Image Diffusion Models.* SIGGRAPH 2023. [arXiv:2301.13826](https://arxiv.org/abs/2301.13826)
 - J. Ho, T. Salimans. *Classifier-Free Diffusion Guidance.* NeurIPS 2021 Workshop. [arXiv:2207.12598](https://arxiv.org/abs/2207.12598)
 - A. Radford et al. *Learning Transferable Visual Models From Natural Language Supervision.* ICML 2021. [arXiv:2103.00020](https://arxiv.org/abs/2103.00020)
 

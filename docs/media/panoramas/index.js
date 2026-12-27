@@ -98,11 +98,11 @@ window.PANORAMAS = [
       "alien_jungle_planet",
       "desert_planet"
     ],
-    "seed": 1000,
+    "seed": 1001,
     "width": 2048,
     "height": 512,
-    "seam_ratio": 1.29,
-    "source_png": "alien_jungle_planet+desert_planet_0909-0607_seed1000.png"
+    "seam_ratio": 1.36,
+    "source_png": "alien_jungle_planet+desert_planet_0909-0607_seed1001.png"
   },
   {
     "slug": "cyberpunk",
@@ -110,11 +110,11 @@ window.PANORAMAS = [
     "themes": [
       "cyberpunk"
     ],
-    "seed": 1000,
+    "seed": 1001,
     "width": 2048,
     "height": 512,
-    "seam_ratio": 1.16,
-    "source_png": "cyberpunk_0908-1736_seed1000.png"
+    "seam_ratio": 1.27,
+    "source_png": "cyberpunk_0908-1736_seed1001.png"
   },
   {
     "slug": "stained-glass",

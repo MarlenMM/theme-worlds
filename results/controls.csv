@@ -1,0 +1,13 @@
+run,themes,control_height,seam_circular_off,seam_circular_on,seam_diffusers_reference,seam_this_sampler_stride8,seconds_single_prompt,seconds_blend,seconds_regions,seconds_compose
+0908-1736,cyberpunk,512,6.788,1.116,1.088,1.091,,,,
+0908-1757,arctic_ice_cave+cozy_village_snowfall,512,5.717,0.907,1.268,0.709,,,,
+0909-0122,cyberpunk+underwater,512,6.387,0.971,0.87,1.071,33,34,33,51
+0909-0248,fantasy+medieval,512,11.908,1.111,0.356,1.336,35,35,35,57
+0909-0435,abandoned_amusement_park+toy_world,768,6.941,0.718,0.836,0.996,94,94,94,143
+0909-0539,stained_glass_realm,768,5.011,0.92,0.848,1.456,,,,
+0909-0607,alien_jungle_planet+desert_planet,512,5.704,0.883,0.94,0.826,36,37,37,56
+0910-0514,ink_wash_mountains+dragon_spire,512,14.632,1.36,0.944,1.104,36,36,36,55
+0910-0542,volcanic_lava_world+flooded_metropolis,512,8.511,0.779,0.991,0.739,36,36,36,54
+0910-0636,giant_tree_civilization+biopunk_organic_city,512,7.544,1.282,0.975,0.835,32,33,32,49
+0910-0710,giant_tree_civilization+biopunk_organic_city,512,7.276,1.194,,,32,32,32,49
+0910-0725,gothic_cathedral_courtyard+abandoned_amusement_park,512,8.887,1.319,1.261,0.915,32,32,32,49

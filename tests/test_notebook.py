@@ -41,8 +41,8 @@ def test_only_sd15_and_the_clip_scorer_are_ever_loaded():
 
 
 def test_initial_noise_is_drawn_on_the_cpu_generator():
-    # CPU RNG is identical across GPUs, which is what makes a seed reproduce
-    # byte-for-byte on a different Colab machine.
+    # Drawn on the CPU, the starting noise for a seed does not depend on which
+    # GPU Colab assigns.
     assert 'torch.Generator(device="cpu")' in definitions()["multidiffusion"]
 
 
